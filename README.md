@@ -1,119 +1,141 @@
-# ♟️ KairoxZero
 
-**A custom chess engine combining classical search algorithms with neural-network evaluation.**
 
-KairoxZero is an experimental chess engine built using C++ and Python. It combines traditional chess-engine techniques with machine learning to explore position evaluation, self-play training, and engine improvement.
+# kairoxZero
 
-## 🚀 Features
+A chess engine and game built with **C++ and Python**. kairoxZero combines alpha-beta search, chess evaluation techniques, and an optional neural network to play chess through a Pygame interface.
 
-### Chess Engine
-- C++ chess engine
-- Negamax search with alpha-beta pruning
-- Iterative deepening
-- Quiescence search
-- Transposition tables
-- Zobrist hashing
-- Move ordering optimizations
-- Classical position evaluation
+## Overview
 
-### Neural Network
-- Custom neural-network evaluation
-- 768-input feature representation
-- 64-neuron hidden layer
-- Hybrid classical and neural evaluation
-- Candidate-versus-champion model experiments
+kairoxZero is an experimental chess engine focused on improving playing strength through search improvements, evaluation tuning, and neural-network training.
 
-### Training System
-- Self-play data generation
-- Neural-network training
-- Engine match simulations
-- Candidate model evaluation
-- Stockfish-based training experiments
+**Current goal:** Reach a playing strength of 2500 Elo.
 
-### Chess Application
-- Python and Pygame interface
-- Interactive chessboard
-- Move validation
-- PGN support
-- Sound effects
-- Engine integration
+## Features
 
-## 🛠️ Tech Stack
+- C++ alpha-beta search
+- Transposition table
+- Search pruning
+- Tapered evaluation
+- Optional neural-network evaluation
+- Pygame graphical interface
+- Self-play training
+- Stockfish-guided training
+- Automated engine match comparisons
 
-| Technology | Purpose |
+## Engine Architecture
+
+The core engine is written in C++ and uses alpha-beta search with several search optimizations.
+
+The optional neural network has the architecture:
+
+`768 → 64 → 1`
+
+It is loaded from `engine/net.bin` when neural-network evaluation is enabled.
+
+## Neural Networks
+
+| File | Description |
 |---|---|
-| C++ | Chess engine |
-| Python | Application and training |
-| NumPy | Numerical computation |
-| Pygame | Chess interface |
-| Matplotlib | Training visualizations |
-| Stockfish | External engine and training reference |
-| Git | Version control |
+| `net.bin` | Self-play trained network |
+| `net_new.bin` | Stockfish-taught network |
+| `net_off.bin` | Older network |
 
-## 📁 Project Structure
+These are local model files and are not intended to be uploaded to the public repository.
+
+## Project Structure
 
 ```text
-KairoxZero/
-├── assets/             # Images, sounds and icons
-├── engine/             # C++ engine and local model files
-├── opponents/          # External chess engines
-├── src/                # Python application
-├── training/           # Training and evaluation scripts
-├── backup/             # Local backups
-├── build.bat           # Engine build script
-├── play.bat            # Launch chess application
-├── train.bat           # Launch training
-├── .gitignore
-└── README.md
+kairoxZero/
+│
+├── src/
+│   ├── main.py
+│   ├── rules.py
+│   ├── pgn.py
+│   └── cpp_engine.py
+│
+├── training/
+│   ├── train.py
+│   ├── train_gui.py
+│   ├── sf_train.py
+│   ├── match.py
+│   └── compare.py
+│
+├── engine/
+│   ├── engine.cpp
+│   └── engine.exe
+│
+├── assets/
+│   ├── images/
+│   ├── sounds/
+│   └── icons/
+│
+├── opponents/
+│   └── stockfish/
+│
+├── build.bat
+├── play.bat
+└── train.bat
 ```
 
-## ⚙️ Getting Started
+## Tech Stack
 
-### Requirements
-- Windows
-- Python 3
-- C++ compiler supporting C++17
-- Python dependencies listed in your environment
+- **C++** — chess engine and search
+- **Python 3.13** — GUI, training, and match automation
+- **Pygame** — graphical interface
+- **NumPy** — neural-network and training data operations
+- **Stockfish** — external chess opponent and training teacher
 
-### Build the engine
+## Current Experiments
+
+The current experiment compares three engine configurations against Stockfish 2000:
+
+| Configuration | Score |
+|---|---:|
+| Stockfish-taught network | 11.5/17 |
+| No neural network | ~11/19 |
+| Self-play network | 9/17 |
+
+These are preliminary results from an ongoing 30-game comparison per configuration. They are not yet conclusive.
+
+The Stockfish-taught network is currently leading, but more games are needed before drawing a reliable conclusion.
+
+## Running the Project
+
+On Windows, activate the virtual environment and use the batch scripts.
 
 ```powershell
-.\build.bat
+.venv\Scripts\activate
 ```
 
-### Launch the application
+Launch the game:
 
 ```powershell
-.\play.bat
+play.bat
 ```
 
-### Start training
+Start training:
 
 ```powershell
-.\train.bat
+train.bat
 ```
 
-## 🧠 Development Goals
+Build the C++ engine:
 
-- Improve search efficiency.
-- Experiment with neural-network architectures.
-- Improve position evaluation.
-- Develop stronger self-play training.
-- Benchmark against established chess engines.
-- Measure playing-strength improvements through controlled matches.
+```powershell
+build.bat
+```
 
-## 🔬 Philosophy
+## Development Goals
 
-KairoxZero is an ongoing experiment in understanding how classical chess programming and machine learning can work together.
+- Improve search efficiency
+- Tune evaluation functions
+- Improve neural-network training
+- Compare self-play and teacher-guided learning
+- Strengthen playing performance
+- Work towards the 2500 Elo goal
 
-The goal isn't simply to build an engine that plays chess, but to understand the engineering and mathematics behind increasingly capable chess systems.
+## Status
 
-## 📌 Project Status
+kairoxZero is actively being developed. Search, evaluation, and neural-network experiments are ongoing.
 
-**Active Development**
 
-Playing strength, training performance, and future improvements are still being evaluated.
-
----
-
-*Built with C++, Python, mathematics, and a lot of chess.* ♟️
