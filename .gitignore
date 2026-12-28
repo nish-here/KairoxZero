@@ -22,3 +22,13 @@ Thumbs.db
 .DS_Store
 
 engine/sf_data.npy
+
+# Private training data
+engine/*.npy
+engine/*.npz
+
+# Model weights
+engine/*.bin
+
+# Local backups
+backup/
