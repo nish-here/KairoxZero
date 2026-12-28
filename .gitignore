@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE
+.vscode/
+
+# Compiled files
+*.exe
+*.obj
+*.o
+
+# Training logs and temporary data
+*.log
+training/runs/
+training/temp/
+
+# OS
+Thumbs.db
+.DS_Store
+
+engine/sf_data.npy
