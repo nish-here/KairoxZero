@@ -35,3 +35,10 @@ backup/
 
 opponents/
 engine/vs_*/
+
+backup/
+engine/*.bin
+engine/*.npz
+engine/*.npy
+engine/backup/
+engine/vs_*/
