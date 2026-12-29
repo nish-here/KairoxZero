@@ -1,141 +1,99 @@
-
-
 # kairoxZero
 
-A chess engine and game built with **C++ and Python**. kairoxZero combines alpha-beta search, chess evaluation techniques, and an optional neural network to play chess through a Pygame interface.
+A chess engine and game built with **C++ and Python**. kairoxZero combines alpha-beta search, a handcrafted evaluation and an optional neural network, with a Pygame interface.
 
-## Overview
-
-kairoxZero is an experimental chess engine focused on improving playing strength through search improvements, evaluation tuning, and neural-network training.
-
-**Current goal:** Reach a playing strength of 2500 Elo.
+**Current goal:** reach 2500 Elo.
 
 ## Features
 
-- C++ alpha-beta search
-- Transposition table
-- Search pruning
-- Tapered evaluation
-- Optional neural-network evaluation
-- Pygame graphical interface
-- Self-play training
-- Stockfish-guided training
-- Automated engine match comparisons
-
-## Engine Architecture
-
-The core engine is written in C++ and uses alpha-beta search with several search optimizations.
-
-The optional neural network has the architecture:
-
-`768 → 64 → 1`
-
-It is loaded from `engine/net.bin` when neural-network evaluation is enabled.
-
-## Neural Networks
-
-| File | Description |
-|---|---|
-| `net.bin` | Self-play trained network |
-| `net_new.bin` | Stockfish-taught network |
-| `net_off.bin` | Older network |
-
-These are local model files and are not intended to be uploaded to the public repository.
+- C++ alpha-beta search with a transposition table and pruning
+- Optional `768 → 64 → 1` neural network
+- Pygame interface
+- Self-play and Stockfish-guided training
+- Automated engine matches
 
 ## Project Structure
 
 ```text
-kairoxZero/
-│
-├── src/
-│   ├── main.py
-│   ├── rules.py
-│   ├── pgn.py
-│   └── cpp_engine.py
-│
-├── training/
-│   ├── train.py
-│   ├── train_gui.py
-│   ├── sf_train.py
-│   ├── match.py
-│   └── compare.py
-│
-├── engine/
-│   ├── engine.cpp
-│   └── engine.exe
-│
-├── assets/
-│   ├── images/
-│   ├── sounds/
-│   └── icons/
-│
-├── opponents/
-│   └── stockfish/
-│
+KairoxZero/
+├── src/          main.py, rules.py, pgn.py, cpp_engine.py
+├── training/     train.py, train_gui.py, sf_train.py, match.py, compare.py, versus.py, share.py
+├── engine/       engine.cpp, engine_new.cpp
+├── assets/       images, sounds, icons
 ├── build.bat
 ├── play.bat
-└── train.bat
+├── train.bat
+└── sync.bat, submit.bat, update.bat
 ```
 
-## Tech Stack
+`engine_new.cpp` is an experimental tapered evaluation that is still being tested.
 
-- **C++** — chess engine and search
-- **Python 3.13** — GUI, training, and match automation
-- **Pygame** — graphical interface
-- **NumPy** — neural-network and training data operations
-- **Stockfish** — external chess opponent and training teacher
+## Setup Guide (Windows)
+
+**1. Install the tools**
+
+- [Python 3.13](https://www.python.org/downloads/)
+- [Git](https://git-scm.com/download/win)
+- A C++ compiler: g++ (for example from [MSYS2](https://www.msys2.org/)) or Microsoft's C++ Build Tools
+
+**2. Download the project**
+
+```powershell
+git clone https://github.com/nish-here/KairoxZero.git
+cd KairoxZero
+```
+
+**3. Install the Python packages**
+
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python -m pip install pygame numpy
+```
+
+**4. Build the engine**
+
+```powershell
+.\build.bat
+```
+
+Wait for `Built engine.exe`. If you use Microsoft's compiler, run this from the Developer Command Prompt.
+
+**5. Play**
+
+```powershell
+.\play.bat
+```
+
+## Train the Engine for Me
+
+You can use your computer to help make kairoxZero stronger.
+
+**First time only**
+
+1. Finish the setup guide.
+2. Create a [GitHub account](https://github.com/signup).
+3. Install [GitHub CLI](https://cli.github.com/), open a new terminal and run `gh auth login`.
+
+**Each time**
+
+1. Run `.\sync.bat` to get the latest network.
+2. Run `.\train.bat`, leave the mode on **Self-play** and press **Start**.
+3. Keep the computer plugged in. It will use most of your CPU.
+4. Press **Stop** when you are done.
+5. If **Networks kept** went up, run `.\submit.bat`. This sends your network as a pull request.
+
+## For the Maintainer
+
+Run `.\update.bat`. It tests each submitted network over 400 games and accepts it only if it scores at least 55%. Old networks are saved in `engine\backup`, and an accepted network is published as a new release.
 
 ## Current Experiments
 
-The current experiment compares three engine configurations against Stockfish 2000:
+Three setups against Stockfish limited to 2000 Elo, using the old (non-tapered) evaluation:
 
 | Configuration | Score |
 |---|---:|
 | Stockfish-taught network | 11.5/17 |
-| No neural network | ~11/19 |
+| No neural network | about 11/19 |
 | Self-play network | 9/17 |
 
-These are preliminary results from an ongoing 30-game comparison per configuration. They are not yet conclusive.
-
-The Stockfish-taught network is currently leading, but more games are needed before drawing a reliable conclusion.
-
-## Running the Project
-
-On Windows, activate the virtual environment and use the batch scripts.
-
-```powershell
-.venv\Scripts\activate
-```
-
-Launch the game:
-
-```powershell
-play.bat
-```
-
-Start training:
-
-```powershell
-train.bat
-```
-
-Build the C++ engine:
-
-```powershell
-build.bat
-```
-
-## Development Goals
-
-- Improve search efficiency
-- Tune evaluation functions
-- Improve neural-network training
-- Compare self-play and teacher-guided learning
-- Strengthen playing performance
-- Work towards the 2500 Elo goal
-
-## Status
-
-kairoxZero is actively being developed. Search, evaluation, and neural-network experiments are ongoing.
-
-
+These are partial results from 30-game runs. The differences are too small to show which setup is strongest.
