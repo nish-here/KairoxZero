@@ -1,4 +1,4 @@
-@echo off
+1@echo off
 pushd "%~dp0engine"
 where g++ >nul 2>nul
 if %errorlevel%==0 (
