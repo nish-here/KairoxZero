@@ -32,3 +32,6 @@ engine/*.bin
 
 # Local backups
 backup/
+
+opponents/
+engine/vs_*/
