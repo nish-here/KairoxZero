@@ -182,20 +182,6 @@ uint64_t hashOf(const Position &p) {
     return h;
 }
 
-int bonus(int kind, int sq) {
-    int r = sq / 8, c = sq % 8;
-    int centre = std::min(r, 7 - r) + std::min(c, 7 - c);
-    switch (kind) {
-        case PAWN: return (6 - r) * ((c == 3 || c == 4) ? 9 : (c == 2 || c == 5) ? 3 : 0);
-        case KNIGHT: return 10 * (centre - 3);
-        case BISHOP: return 5 * (centre - 3) - (r == 7 ? 15 : 0);
-        case ROOK: return r == 1 ? 20 : 0;
-        case QUEEN: return 2 * (centre - 3);
-    }
-    if (r == 7) return (c <= 2 || c >= 6) ? 30 : 0;
-    return r == 6 ? -25 : -50;
-}
-
 struct Net {
     std::vector<float> w;
 
@@ -226,33 +212,148 @@ struct Net {
 const Net *net = nullptr;
 
 int staticEval(const Position &p) {
-    int score = 0, king[2] = {-1, -1};
-    bool queen[2] = {false, false};
+    static const int MG[7] = {0, 90, 320, 335, 480, 950, 0};
+    static const int EG[7] = {0, 120, 300, 320, 520, 950, 0};
+    static const int PHASE[7] = {0, 0, 1, 1, 2, 4, 0};
+    static const int ATTACK[7] = {0, 0, 2, 2, 3, 5, 0};
+    static const int PASS_MG[8] = {0, 5, 10, 15, 30, 50, 80, 0};
+    static const int PASS_EG[8] = {0, 15, 20, 35, 60, 100, 150, 0};
+
+    int pawns[2][10] = {{0}}, king[2] = {-1, -1}, queens[2] = {0, 0};
+    int bishops[2] = {0, 0}, total[2] = {0, 0};
     for (int s = 0; s < 64; s++) {
         int piece = p.board[s];
         if (!piece) continue;
-        int side = piece > 0 ? 1 : -1, kind = std::abs(piece);
-        score += side * (VALUE[kind] + bonus(kind, side == 1 ? s : s ^ 56));
-        if (kind == KING) king[side == 1 ? 0 : 1] = s;
-        if (kind == QUEEN) queen[side == 1 ? 0 : 1] = true;
+        int i = piece > 0 ? 0 : 1, kind = std::abs(piece);
+        if (kind == PAWN) pawns[i][s % 8 + 1]++;
+        else if (kind == KING) king[i] = s;
+        else total[i] += VALUE[kind];
+        if (kind == QUEEN) queens[i]++;
+        if (kind == BISHOP) bishops[i]++;
     }
-    for (int i = 0; i < 2; i++) {
-        if (!queen[1 - i] || king[i] < 0) continue;
-        int side = i == 0 ? 1 : -1, bit = i == 0 ? 1 : 4, home = i == 0 ? 7 : 0;
-        int value = ((p.castle & bit) ? 20 : 0) + ((p.castle & (bit * 2)) ? 20 : 0);
-        int r = king[i] / 8, c = king[i] % 8;
-        if (r == home && (c <= 2 || c >= 6)) {
-            value += 30;
-            for (int x = std::max(c - 1, 0); x <= std::min(c + 1, 7); x++)
-                if (p.board[(home - side) * 8 + x] == side * PAWN) value += 15;
+
+    int mg = 0, eg = 0, phase = 0, attackers[2] = {0, 0}, weight[2] = {0, 0};
+    for (int s = 0; s < 64; s++) {
+        int piece = p.board[s];
+        if (!piece) continue;
+        int i = piece > 0 ? 0 : 1, side = piece > 0 ? 1 : -1, kind = std::abs(piece);
+        int sq = side == 1 ? s : s ^ 56, r = sq / 8, c = sq % 8;
+        int centre = std::min(r, 7 - r) + std::min(c, 7 - c);
+        int m = MG[kind], e = EG[kind];
+        phase += PHASE[kind];
+
+        int mobility = 0;
+        bool hits = false;
+        if (kind > PAWN && kind < KING && king[1 - i] >= 0) {
+            int kr = king[1 - i] / 8, kc = king[1 - i] % 8;
+            auto visit = [&](int y, int x) {
+                if (p.board[y * 8 + x] * side <= 0) mobility++;
+                if (std::abs(y - kr) <= 1 && std::abs(x - kc) <= 1) hits = true;
+            };
+            int y0 = s / 8, x0 = s % 8;
+            if (kind == KNIGHT) {
+                for (auto &d : KN)
+                    if (inside(y0 + d[0], x0 + d[1])) visit(y0 + d[0], x0 + d[1]);
+            } else {
+                for (int d = kind == BISHOP ? 4 : 0; d < (kind == ROOK ? 4 : 8); d++) {
+                    int y = y0 + DIR[d][0], x = x0 + DIR[d][1];
+                    while (inside(y, x)) {
+                        visit(y, x);
+                        if (p.board[y * 8 + x]) break;
+                        y += DIR[d][0];
+                        x += DIR[d][1];
+                    }
+                }
+            }
+            if (hits) {
+                attackers[i]++;
+                weight[i] += ATTACK[kind];
+            }
         }
-        score += side * value;
+
+        if (kind == PAWN) {
+            int adv = 6 - r, f = c + 1;
+            m += adv * ((c == 3 || c == 4) ? 9 : (c == 2 || c == 5) ? 3 : 0);
+            e += adv * 6;
+            if (!pawns[i][f - 1] && !pawns[i][f + 1]) { m -= 12; e -= 15; }
+            if (pawns[i][f] > 1) { m -= 8; e -= 15; }
+            bool passed = true;
+            for (int y = s / 8 - side; y >= 0 && y < 8 && passed; y -= side)
+                for (int x = std::max(s % 8 - 1, 0); x <= std::min(s % 8 + 1, 7); x++)
+                    if (p.board[y * 8 + x] == -side * PAWN) passed = false;
+            if (passed) { m += PASS_MG[adv + 1]; e += PASS_EG[adv + 1]; }
+        } else if (kind == KNIGHT) {
+            m += 10 * (centre - 3) + 4 * (mobility - 4);
+            e += 7 * (centre - 3) + 4 * (mobility - 4);
+        } else if (kind == BISHOP) {
+            m += 5 * (centre - 3) + 4 * (mobility - 6) - (r == 7 ? 12 : 0);
+            e += 4 * (centre - 3) + 5 * (mobility - 6);
+        } else if (kind == ROOK) {
+            m += 2 * (mobility - 7);
+            e += 4 * (mobility - 7);
+            if (!pawns[i][c + 1]) {
+                m += pawns[1 - i][c + 1] ? 12 : 25;
+                e += pawns[1 - i][c + 1] ? 8 : 10;
+            }
+            if (r == 1) { m += 20; e += 25; }
+        } else if (kind == QUEEN) {
+            m += mobility - 14;
+            e += 2 * (mobility - 14) + 3 * (centre - 3);
+        } else {
+            int home = side == 1 ? 7 : 0, row = s / 8, col = s % 8;
+            m += r == 7 ? 0 : r == 6 ? -25 : -50;
+            e += 12 * (centre - 3);
+            if (queens[1 - i]) {
+                int bit = side == 1 ? 1 : 4;
+                m += ((p.castle & bit) ? 20 : 0) + ((p.castle & (bit * 2)) ? 20 : 0);
+                if (row == home && (col <= 2 || col >= 6)) {
+                    m += 30;
+                    for (int x = std::max(col - 1, 0); x <= std::min(col + 1, 7); x++) {
+                        if (p.board[(home - side) * 8 + x] == side * PAWN) m += 18;
+                        else if (p.board[(home - 2 * side) * 8 + x] == side * PAWN) m += 9;
+                        if (!pawns[i][x + 1]) m -= 15;
+                    }
+                }
+            }
+        }
+        mg += side * m;
+        eg += side * e;
     }
-    return score * p.side;
+
+    for (int i = 0; i < 2; i++) {
+        int side = i == 0 ? 1 : -1;
+        if (bishops[i] >= 2) { mg += side * 30; eg += side * 50; }
+        if (attackers[i] >= 2 && queens[i]) mg += side * std::min(2 * weight[i] * weight[i], 250);
+    }
+
+    phase = std::min(phase, 24);
+    int score = (mg * phase + eg * (24 - phase)) / 24;
+    int lead = score > 0 ? 0 : 1;
+    bool noPawns = true;
+    for (int f = 1; f <= 8; f++)
+        if (pawns[lead][f]) noPawns = false;
+    if (noPawns && total[lead] - total[1 - lead] <= 320) score /= 4;
+    return score * p.side + 10;
+}
+
+uint64_t hashOf(const Position &p);
+
+struct Cached {
+    uint64_t key = 0;
+    int score = 0;
+};
+
+std::vector<Cached> evalCache(1 << 16);
+
+int cachedEval(const Position &p) {
+    uint64_t key = hashOf(p);
+    Cached &slot = evalCache[key & (evalCache.size() - 1)];
+    if (slot.key != key) slot = {key, staticEval(p)};
+    return slot.score;
 }
 
 int evaluate(const Position &p) {
-    int score = staticEval(p);
+    int score = cachedEval(p);
     if (net) score += static_cast<int>(100 * net->correction(p));
     return score;
 }
