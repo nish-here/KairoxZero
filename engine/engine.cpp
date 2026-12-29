@@ -21,6 +21,14 @@ struct Move {
     bool operator==(const Move &o) const { return from == o.from && to == o.to && promo == o.promo; }
 };
 
+struct MoveList {
+    Move items[256];
+    int size = 0;
+    void push_back(const Move &m) { items[size++] = m; }
+    Move *begin() { return items; }
+    Move *end() { return items + size; }
+};
+
 struct Position {
     int board[64] = {0};
     int side = 1, castle = 15, ep = -1, half = 0;
@@ -59,7 +67,8 @@ bool inCheck(const Position &p, int side) {
     return true;
 }
 
-void generate(const Position &p, std::vector<Move> &moves) {
+template <class List>
+void generate(const Position &p, List &moves) {
     int side = p.side;
     for (int s = 0; s < 64; s++) {
         int piece = p.board[s] * side;
@@ -273,7 +282,8 @@ bool timeUp() {
     return stopped;
 }
 
-void order(const Position &p, std::vector<Move> &moves, const Move &first, int ply) {
+template <class List>
+void order(const Position &p, List &moves, const Move &first, int ply) {
     auto score = [&](const Move &m) {
         if (m == first) return 1000000;
         int victim = std::abs(p.board[m.to]);
@@ -282,7 +292,19 @@ void order(const Position &p, std::vector<Move> &moves, const Move &first, int p
         if (m == killers[ply][0] || m == killers[ply][1]) return 80000;
         return 0;
     };
-    std::stable_sort(moves.begin(), moves.end(), [&](const Move &a, const Move &b) { return score(a) > score(b); });
+    int values[256], count = 0;
+    Move *items = &*moves.begin();
+    for (const Move &m : moves) values[count++] = score(m);
+    for (int i = 1; i < count; i++) {
+        Move move = items[i];
+        int value = values[i], j = i - 1;
+        for (; j >= 0 && values[j] < value; j--) {
+            items[j + 1] = items[j];
+            values[j + 1] = values[j];
+        }
+        items[j + 1] = move;
+        values[j + 1] = value;
+    }
 }
 
 int quiesce(const Position &p, int alpha, int beta, int ply) {
@@ -290,7 +312,7 @@ int quiesce(const Position &p, int alpha, int beta, int ply) {
     int best = evaluate(p);
     if (best >= beta || ply >= MAXPLY - 1) return best;
     alpha = std::max(alpha, best);
-    std::vector<Move> moves;
+    MoveList moves;
     generate(p, moves);
     order(p, moves, Move(), ply);
     for (const Move &m : moves) {
@@ -348,7 +370,7 @@ int negamax(const Position &p, int depth, int alpha, int beta, int ply, bool all
         }
     }
 
-    std::vector<Move> moves;
+    MoveList moves;
     generate(p, moves);
     order(p, moves, first, ply);
     int count = 0;
