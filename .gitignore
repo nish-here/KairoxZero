@@ -42,3 +42,5 @@ engine/*.npz
 engine/*.npy
 engine/backup/
 engine/vs_*/
+
+engine/*.json
